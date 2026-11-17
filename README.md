@@ -174,3 +174,47 @@ uv run python -m text_based.rag.eval_retrieval --heldout --hybrid   # 留出集�
 - 设定还没有按游戏隔离（所有游戏共用同一份设定库）。
 - 没有对提交内容的长度、条目数量做限制，也没有针对恶意内容（例如试图改写叙述者行为的提示词注入）的过滤。
 - 不支持没有 `## ` 标题的纯文本；这类输入需要先做结构化，是之后的计划。
+
+## 部署
+
+线上运行在一台 AWS Lightsail 实例（Ubuntu 24.04，2 GB 内存）上，用 Docker Compose 编排。
+
+### 架构
+
+- **Caddy**：唯一对公网开放的入口（80/443），自动申请和续期 HTTPS 证书，反向代理到 API。
+- **API / worker / Redis / Postgres**：只在 Docker 内部网络里互相访问，数据库和 Redis 端口不对外暴露。
+- **MCP 服务**：只在本地开发时启动（`profiles: ["local"]`），线上不运行；本地客户端通过 stdio 启动 MCP 进程，再用 API 密钥访问线上接口。
+
+配置分两层：`docker-compose.yml` 是基础配置，`docker-compose.prod.yml` 只写线上的差异（加入 Caddy、去掉对外端口、容器自动重启）。服务器的 `.env` 里设置 `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`，所以服务器上直接 `docker compose up -d` 就会同时应用两个文件。
+
+### 安全
+
+- 所有接口要求请求头 `X-API-Key`，缺失返回 422，错误返回 401；比较用 `secrets.compare_digest`，避免时序攻击。
+- 密钥和 OpenAI key 只存在服务器的 `.env`（权限 600）和 GitHub Secrets 里，不进仓库、不进镜像（`.dockerignore` 排除）。
+- 输入长度有上限（行动 ≤ 500 字，世界设定 ≤ 1000 字），超出直接 422，不会进入队列。
+- 服务器拉取代码用只读 deploy key；GitHub Actions 登录服务器用专用的 SSH 密钥。
+
+### 自动部署（CI/CD）
+
+推送到 `main` 后，GitHub Actions 依次执行：
+
+1. `test`：安装依赖，运行 pytest（用占位环境变量，测试不连接真实外部服务）。
+2. `deploy`：测试全部通过后，SSH 登录服务器，`git pull` 然后 `docker compose up -d --build`。
+
+测试失败时不会部署。
+
+### 首次部署步骤
+
+```bash
+git clone <repo> && cd text_based
+# 创建 .env（参见 .env.example，另需 API_KEY 和 COMPOSE_FILE）
+chmod 600 .env
+docker compose up -d --build
+docker compose exec api python -m text_based.rag.ingest
+```
+
+### 已知局限
+
+- 单台服务器，没有高可用；数据库没有自动备份。
+- 部署时 `--build` 会让服务短暂重启，没有做零停机。
+- 没有监控和告警（阶段 5 未做）。
