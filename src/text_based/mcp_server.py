@@ -120,6 +120,29 @@ def get_game_state(game_id: int) -> str:
     return turns_info
 
 
+@mcp.tool()
+def upload_lore(game_id: int, text: str) -> str:
+    """为某个游戏上传自定义世界设定，会替换这个游戏原有的设定。
+    text 是 Markdown，每个设定条目用 `## 标题` 开头，一个条目只写一件事，
+    每条建议不超过 300 字；全文不超过 10000 字。"""
+    r = httpx.put(
+        f"{BASE_URL}/games/{game_id}/lore",
+        json={"text": text},
+        headers={"X-API-Key": API_KEY},
+        timeout=50,
+    )
+    if r.status_code == 200:
+        return f"已上传 {r.json()['chunks']} 块设定"
+    elif r.status_code == 401:
+        return "服务端认证失败"
+    elif r.status_code == 404:
+        return "游戏不存在"
+    elif r.status_code == 422:
+        return r.json()["detail"]
+    else:
+        return f"failed, status code: {r.status_code}"
+
+
 # TODO 1: 读环境变量 MCP_TRANSPORT，默认 "stdio"
 # done on the top
 if __name__ == "__main__":

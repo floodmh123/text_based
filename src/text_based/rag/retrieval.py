@@ -45,37 +45,48 @@ def rrf(rankings: list[list[int]], k: int = 60) -> list[tuple[int, float]]:
     return result
 
 
-def search_lore_hybrid(query: str, k: int = 3) -> list[tuple[str, float]]:
-    # TODO 9: 向量排名：下标按"与查询向量的余弦距离"从小到大
-    #   提示：复用 search_lore 的写法，但不要 limit，
-    #         按 dist 排序后得到 id 顺序，再映射成"块列表里的下标"
+if __name__ == "__main__":
+    for q in ["我想去港口找一艘船", "修道院的院长是谁", "军队缺粮食怎么办"]:
+        print(q)
+        for content, dist in search_lore(q):
+            print(f"  {dist:.3f}  {content[:30]!r}")
+
+
+def resolve_scope(session: Session, game_id: int | None) -> int | None:
+    if game_id is None:
+        return None
+    stmt = select(LoreChunk.id).where(LoreChunk.game_id == game_id).limit(1)
+    if session.execute(stmt).first() is None:
+        return None
+    else:
+        return game_id
+
+
+def search_lore_hybrid(query: str, k: int = 3, *, game_id: int | None = None):
+    with Session(engine) as session:
+        scope = resolve_scope(session, game_id)
+    # TODO 3: 向量路的查询加 .where(...)：
+    #     scope 是 None → LoreChunk.game_id.is_(None)
+    #     否则         → LoreChunk.game_id == scope
+    #   这个"条件"在向量路和关键词路要一模一样，所以写成一个变量，用两次
     _vector = embed([query])[0]
     dist = LoreChunk.embedding.cosine_distance(_vector)
-    stmt = select(LoreChunk, dist.label("dist")).order_by(dist)
+    stmt = select(LoreChunk, dist.label("dist"))
+    if scope is None:
+        stmt = stmt.where(LoreChunk.game_id.is_(None))
+    else:
+        stmt = stmt.where(LoreChunk.game_id == scope)
+    stmt = stmt.order_by(dist)
     vector_ranking = []
     texts = []
     with Session(engine) as session:
         chunks = session.execute(stmt).all()
         for chunk, _dist in chunks:
             texts.append(chunk.content)
-        vector_ranking = list(
-            range(len(texts))
-        )  # 基于texts 的榜单（texts 本身就是按照序列拍好的，所以一样）
-    # TODO 10: 关键词排名：keyword_rank(query, 所有块的文字)
+        vector_ranking = list(range(len(texts)))
     key_ranking = keyword_rank(query, texts)
-
-    # TODO 11: fused = rrf([向量排名, 关键词排名])，取前 k
-    #   返回 [(块文字, 融合得分), ...]，和 search_lore 的返回结构保持一致
-    #   想想：融合得分怎么拿？rrf 现在只返回下标，要不要让它同时返回分数？
     fused = rrf([vector_ranking, key_ranking])
     result = []
     for _id, _score in fused:
         result.append((texts[_id], _score))
     return result[0:k]
-
-
-if __name__ == "__main__":
-    for q in ["我想去港口找一艘船", "修道院的院长是谁", "军队缺粮食怎么办"]:
-        print(q)
-        for content, dist in search_lore(q):
-            print(f"  {dist:.3f}  {content[:30]!r}")

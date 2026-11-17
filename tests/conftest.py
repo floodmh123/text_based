@@ -39,7 +39,7 @@ def fake_queue(monkeypatch):
 def fake_lore(monkeypatch):
     # TODO: 把 "tasks.search_lore" 换成一个永远返回空列表 [] 的函数
     #   参数要和真的一致（query, k=3）
-    def fake(query, k=3):
+    def fake(query, k=3, game_id=None):
         return []
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake)

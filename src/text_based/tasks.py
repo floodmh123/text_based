@@ -45,7 +45,7 @@ def process_turn(game_id, turn_number):
             )
         lore = []
         try:
-            hits = search_lore_hybrid(_turn.action)
+            hits = search_lore_hybrid(_turn.action, game_id=_game.id)
             for hit in hits:
                 logger.info(
                     "lore game=%s turn=%s score=%.3f %s",

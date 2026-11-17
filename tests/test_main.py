@@ -121,3 +121,69 @@ def test_action_at_limit_is_accepted(fake_queue):
     r = client.post("/games/1/turns", json={"action": "a" * 500})
     assert r.status_code == 202  # 刚好 500 个字符，边界上应该通过
     assert len(fake_queue.calls) == 1
+
+
+def test_upload_lore_game_not_found():
+    r = client.put("/games/999/lore", json={"text": "## a\nb"})
+    assert r.status_code == 404
+
+
+def test_upload_lore_too_long_is_rejected(monkeypatch):
+    calls = []
+
+    def fake_ingest(text, source, game_id, max_chunks=None):
+        calls.append(game_id)
+        return 1
+
+    monkeypatch.setattr("text_based.main.ingest_text", fake_ingest)
+    r = client.post("/games", json={"player_name": "Eric", "setting": "地牢"})
+    game_id = r.json()["game_id"]
+
+    r = client.put(f"/games/{game_id}/lore", json={"text": "a" * 10001})
+    assert r.status_code == 422
+    assert calls == []  # 被拒绝的请求不能走到嵌入那一步
+
+
+def test_upload_lore_value_error_returns_422(monkeypatch):
+    def fake_ingest(text, source, game_id, max_chunks=None):
+        raise ValueError("no headings")
+
+    monkeypatch.setattr("text_based.main.ingest_text", fake_ingest)
+    r = client.post("/games", json={"player_name": "Eric", "setting": "地牢"})
+    game_id = r.json()["game_id"]
+
+    r = client.put(f"/games/{game_id}/lore", json={"text": "没有标题的文本"})
+    assert r.status_code == 422
+    assert "no headings" in r.json()["detail"]
+
+
+def test_upload_lore_other_error_returns_502(monkeypatch):
+    def fake_ingest(text, source, game_id, max_chunks=None):
+        raise RuntimeError("openai down")
+
+    monkeypatch.setattr("text_based.main.ingest_text", fake_ingest)
+    r = client.post("/games", json={"player_name": "Eric", "setting": "地牢"})
+    game_id = r.json()["game_id"]
+
+    r = client.put(f"/games/{game_id}/lore", json={"text": "## a\nb"})
+    assert r.status_code == 502
+    assert "openai down" not in r.text  # 内部报错不能泄露给调用方
+
+
+def test_upload_lore_success(monkeypatch):
+    seen = {}
+
+    def fake_ingest(text, source, game_id, max_chunks=None):
+        seen["game_id"] = game_id
+        seen["max_chunks"] = max_chunks
+        return 3
+
+    monkeypatch.setattr("text_based.main.ingest_text", fake_ingest)
+    r = client.post("/games", json={"player_name": "Eric", "setting": "地牢"})
+    game_id = r.json()["game_id"]
+
+    r = client.put(f"/games/{game_id}/lore", json={"text": "## a\nb"})
+    assert r.status_code == 200
+    assert r.json() == {"chunks": 3}
+    assert seen["game_id"] == game_id
+    assert seen["max_chunks"] == 40

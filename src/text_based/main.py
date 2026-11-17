@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from text_based.config import settings
 from text_based.db import engine
 from text_based.models import Game, Turn
-from text_based.schemas import GameCreate, GameOut, TurnCreate, TurnOut
+from text_based.rag.ingest import ingest_text
+from text_based.schemas import GameCreate, GameOut, LoreUpload, TurnCreate, TurnOut
 from text_based.tasks import process_turn
 
 logger = logging.getLogger(__name__)
@@ -142,3 +143,20 @@ def get_game_list():
                 )
             )
     return game_list
+
+
+@app.put("/games/{game_id}/lore")
+def upload_lore(game_id: int, body: LoreUpload):
+    with Session(engine) as session:
+        _game = session.get(Game, game_id)
+        if _game is None:
+            raise HTTPException(status_code=404, detail="Game not found")
+    try:
+        len = ingest_text(body.text, f"upload_{game_id}", game_id, 40)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        logger.exception("lore ingest failed game=%s", game_id)
+        raise HTTPException(502, detail="设定处理失败，请稍后重试")
+
+    return {"chunks": len}

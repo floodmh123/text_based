@@ -78,5 +78,37 @@ def ingest(path: Path) -> None:
     print(f"入库{len(blocks)}块")
 
 
+def ingest_text(
+    text: str, source: str, game_id: int | None, max_chunks: int | None = None
+) -> int:
+    blocks = chunk_text(text, MAX_CHARS)
+    if not blocks:
+        raise ValueError("there is no(empty) text to chunk!")
+    if not max_chunks is None and len(blocks) > max_chunks:
+        raise ValueError(
+            f"The text is splitted into {len(blocks)}, exceeding the max length of {max_chunks}"
+        )
+    vectors = embed(blocks)
+    if len(vectors) != len(blocks):
+        raise RuntimeError("The length of blocks and vectors are not equal")
+    with Session(engine) as session:
+        if not game_id is None:
+            stmt = delete(LoreChunk).where(LoreChunk.game_id == game_id)
+            session.execute(stmt)
+        else:
+            stmt = delete(LoreChunk).where(
+                LoreChunk.game_id.is_(None), LoreChunk.source == source
+            )
+            session.execute(stmt)
+
+        for block, vec in zip(blocks, vectors):
+            session.add(
+                LoreChunk(content=block, embedding=vec, source=source, game_id=game_id)
+            )
+        session.commit()
+
+    return len(blocks)
+
+
 if __name__ == "__main__":
     ingest(LORE_PATH)

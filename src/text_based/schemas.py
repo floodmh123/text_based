@@ -22,3 +22,8 @@ class GameOut(BaseModel):  # 一局游戏，服务器返回什么
     player_name: str
     setting: str
     turns: list[TurnOut]
+
+
+class LoreUpload(BaseModel):
+    # TODO 2: text: str，最少 1 个字符，最多 10000 个字符
+    text: str = Field(min_length=1, max_length=10000)

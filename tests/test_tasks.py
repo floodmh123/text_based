@@ -108,7 +108,7 @@ def test_process_turn_passes_lore_to_play_turn(fresh_db, monkeypatch):
     #   def fake_search(query, k=3): return [("设定甲", 0.5), ("设定乙", 0.6)]
     #   返回结构要和真的 search_lore 一致
     #   monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)
-    def fake_search(query, k=3):
+    def fake_search(query, k=3, game_id=None):
         return [("设定甲", 0.5), ("设定乙", 0.6)]
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)
@@ -141,7 +141,7 @@ def test_process_turn_passes_lore_to_play_turn(fresh_db, monkeypatch):
 
 def test_process_turn_fails_when_search_lore_raises(fresh_db, monkeypatch):
     # TODO 3f: 假的 search_lore 直接 raise 一个异常
-    def raise_search(query, k=3):
+    def raise_search(query, k=3, game_id=None):
         raise RuntimeError("boom")
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", raise_search)
@@ -165,3 +165,35 @@ def test_process_turn_fails_when_search_lore_raises(fresh_db, monkeypatch):
             select(Turn).where(Turn.game_id == game_id, Turn.turn_number == 1)
         ).first()
         assert _turn.status == "failed"
+
+
+def test_process_turn_passes_game_id_to_search(fresh_db, monkeypatch):
+    seen = {}
+
+    def fake_search(query, k=3, *, game_id=None):
+        seen["game_id"] = game_id
+        return [("设定甲", 0.5)]
+
+    def fake_play(setting, history, action, lore):
+        return "fake narrative"
+
+    monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)
+    monkeypatch.setattr("text_based.tasks.play_turn", fake_play)
+
+    with Session(fresh_db) as session:
+        # 先占掉 id=1，让被测的游戏 id 不是 1
+        session.add(Game(setting="other", player_name="Other"))
+        game = Game(setting="test", player_name="Eric")
+        session.add(game)
+        session.commit()
+        game_id = game.id
+        session.add(
+            Turn(game_id=game_id, turn_number=1, action="action1", status="pending")
+        )
+        session.commit()
+
+    assert game_id != 1
+
+    process_turn(game_id, 1)
+
+    assert seen["game_id"] == game_id

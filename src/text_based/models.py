@@ -30,6 +30,7 @@ class Turn(Base):
 
 class LoreChunk(Base):
     __tablename__ = "lore_chunks"
+    game_id: Mapped[int | None] = mapped_column(ForeignKey("games.id"), index=True)
     id: Mapped[int] = mapped_column(primary_key=True)
     content: Mapped[str]
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
