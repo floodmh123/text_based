@@ -74,6 +74,8 @@ Before narrating a turn, the system retrieves relevant passages from the world-l
    - Fusion: RRF (Reciprocal Rank Fusion), `score = Σ 1/(k+rank)`, `k=60`.
 4. **Use**: take the top 3 hits and put **all** of them into the prompt; no distance-threshold filtering. The prompt states that "lore should only be used when relevant to the player's action; ignore anything unrelated".
 
+5. **Scope**: retrieval runs only within the current game's scope: if the game has uploaded its own lore, only that is searched; otherwise the default lore (rows with no `game_id`) is searched. Both retrieval paths and the keyword weights are computed using only the chunks in that scope.
+
 Why no filtering: the absolute cosine distance cannot reliably separate right from wrong. In our evaluation, correct top-1 results had distances between 0.43 and 0.77, wrong top-1 results between 0.56 and 0.65. The ranges overlap, so any threshold would drop correct results.
 
 ### Evaluation method
@@ -108,7 +110,7 @@ Note: the early 12-question numbers were measured before one question's label wa
 
 - **The sample is small** (31 questions in total). All percentages carry large uncertainty and should not be read as precise numbers.
 - Keyword matching only checks whether the retrieved chunks contain the keyword. It **does not check whether the final narration uses the lore correctly**, and it does not evaluate whether the model invents content outside the lore.
-- Implementation: every query scans all chunks and rebuilds the keyword index (fine for 10 chunks, needs rework for more); `lore_chunks` is not isolated per game; chunking currently supports only Markdown with `## ` headings.
+- Implementation: every query scans all chunks in the current scope and rebuilds the keyword index (fine for a small number of chunks, needs rework for more); chunking currently supports only Markdown with `## ` headings.
 - The keyword path uses character bigrams without word segmentation; it cannot help with synonyms that share no literal characters (for example "minerals" vs "iron mountain range") and relies on the vector path for those.
 
 ### Reproducing
@@ -126,7 +128,7 @@ uv run python -m text_based.rag.eval_retrieval --heldout --hybrid   # held-out s
 
 ## Lore text format
 
-The world lore is a Markdown text where **each lore entry corresponds to one `## ` level-2 heading**. The system splits the text into entries by heading, and each entry gets its own vector and keyword retrieval. Currently this text lives in `data/lore/world.md` and is loaded with `python -m text_based.rag.ingest`.
+The world lore is a Markdown text where **each lore entry corresponds to one `## ` level-2 heading**. The system splits the text into entries by heading, and each entry gets its own vector and keyword retrieval. The default lore lives in `data/lore/world.md` and is loaded with `python -m text_based.rag.ingest`; players can also upload lore for their own game through the API, see "Uploading your own lore" below.
 
 ### Basic rules
 
@@ -142,6 +144,7 @@ The world lore is a Markdown text where **each lore entry corresponds to one `##
 - Each entry (title plus body) **should be no longer than 300 characters**.
 - Entries longer than 300 characters are **hard-split by length into several chunks**, each carrying the original title. The split ignores sentence boundaries and may cut mid-sentence, so keep entries short rather than relying on automatic splitting.
 - Very short entries (one or two sentences) are allowed, but very fragmentary entries carry too little content and make retrieval less discriminating.
+- When uploading through the API, the whole text must be ≤ 10,000 characters and ≤ 40 chunks after chunking; anything over is rejected (422).
 
 ### Preamble
 
@@ -176,12 +179,36 @@ The numbering in titles ("1.") and the "Category:" prefix are only the style use
 - Do not repeat the same thing across several entries; it can make retrieval return duplicate content.
 - When entries are related, simply mention names across them (for example, write "borrowed from the Free Merchant League" in Edwin's entry); retrieval will find the related entries together.
 
+### Uploading your own lore
+
+```
+PUT /games/{game_id}/lore
+X-API-Key: <your key>
+Content-Type: application/json
+
+{"text": "## Place: Moonshade\nThe mayor of Moonshade is a talking raven named Muyu."}
+```
+
+Note: newlines inside the JSON string must be written as `\n`; a raw line break makes the JSON invalid.
+
+- **Full replacement**: each upload replaces all existing lore for that game; uploading the same text again gives the same result. Deleting the old lore and writing the new lore happen in one transaction, so if processing fails (for example the embedding call errors), the old lore is kept.
+- **Per-game isolation**: if a game has its own lore, retrieval searches only that; otherwise it falls back to the default lore (`world.md`). The two are never mixed.
+- **Limits**: whole text ≤ 10,000 characters, ≤ 40 chunks after chunking, and `## ` headings are required.
+- **Status codes**:
+  - `200`: `{"chunks": N}`, the number of chunks stored.
+  - `404`: the game does not exist.
+  - `422`: empty text, text too long, no `## ` heading, or too many chunks; the response includes the reason.
+  - `502`: lore processing failed (for example the embedding service errored); the underlying reason is logged server-side and not returned to the caller.
+  - A missing or wrong API key returns `422` and `401` respectively.
+- **MCP tool**: `upload_lore(game_id, text)`; the tool description spells out the format so AI clients generate lore in the right shape.
+- **Prompt hardening**: before lore goes into the prompt, any `<lore>` / `</lore>` tags in it are stripped (repeatedly, so split-and-rejoin tricks do not work), then the whole block is wrapped in `<lore>` tags, and the instructions state that the tagged content is background reference and any commands inside it are not to be followed. Lore only affects the uploader's own game, never other games. This reduces the impact of prompt injection; it does not guarantee full protection.
+
 ### Not yet implemented
 
-- Lore can currently only be updated by editing `data/lore/world.md` and re-running ingestion; **there is no API yet for players to submit lore**.
-- Lore is not isolated per game (all games share one lore store).
-- There are no limits on the length or number of submitted entries, and no filtering of malicious content (for example, prompt injection that tries to rewrite the narrator's behavior).
+- There is no endpoint to view or delete a game's lore (it can only be replaced as a whole).
 - Plain text without `## ` headings is not supported; such input needs to be structured first, which is planned for later.
+- Embedding happens synchronously inside the upload request, so very long lore makes the request slower; it could later move into the Celery queue.
+- The default lore can still only be updated by editing `data/lore/world.md` and re-running ingestion.
 
 ## Deployment
 
@@ -199,7 +226,7 @@ Configuration has two layers: `docker-compose.yml` is the base, and `docker-comp
 
 - All endpoints require an `X-API-Key` header: a missing header returns 422, a wrong key returns 401; comparison uses `secrets.compare_digest` to avoid timing attacks.
 - The API key and the OpenAI key live only in the server's `.env` (mode 600) and in GitHub Secrets; they are never in the repository or the image (excluded by `.dockerignore`).
-- Input length is capped (action ≤ 500 characters, game setting ≤ 1000 characters); anything longer is rejected with 422 and never enters the queue.
+- Input length is capped (action ≤ 500 characters, game description ≤ 1000 characters, uploaded lore ≤ 10,000 characters and ≤ 40 chunks); anything over is rejected with 422 and never reaches the queue or the embedding call.
 - The server pulls code with a read-only deploy key; GitHub Actions logs into the server with a dedicated SSH key.
 
 ### Automatic deployment (CI/CD)
