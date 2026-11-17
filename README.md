@@ -16,13 +16,19 @@ src/text_based/
 ├── tasks.py         Celery 任务（process_turn：检索设定 + 生成叙事）
 ├── mcp_server.py    MCP 服务（stdio / streamable-http），通过 HTTP 调用 FastAPI
 └── rag/
-    ├── embeddings.py  文本向量化
-    ├── ingest.py      设定文档 → 分块 → 向量化 → 入库
-    └── retrieval.py   search_lore：向量检索 top-k
-alembic/             数据库迁移
-data/lore/world.md   世界设定文档（RAG 的知识库来源）
-tests/               pytest 测试
-scripts/             练习 / 调试用的小脚本
+    ├── embeddings.py      文本向量化
+    ├── ingest.py          设定文档 → 分块 → 向量化 → 入库
+    ├── retrieval.py       search_lore（纯向量）、rrf、search_lore_hybrid（混合检索）
+    ├── keyword_search.py  字符二元组关键词打分
+    └── eval_retrieval.py  检索评估脚本
+alembic/                 数据库迁移
+data/lore/world.md       世界设定文档（RAG 的知识库来源）
+tests/                   pytest 测试
+scripts/                 练习 / 调试用的小脚本
+docker-compose.yml       基础容器编排（本地开发）
+docker-compose.prod.yml  线上差异配置（加入 Caddy、去掉对外端口、自动重启）
+Caddyfile                Caddy 反向代理 / 自动 HTTPS 配置
+.github/workflows/deploy.yml   CI/CD：测试通过后自动部署
 ```
 
 ## 常用命令
@@ -51,6 +57,8 @@ uv run mcp dev src/text_based/mcp_server.py   # MCP Inspector
 | Postgres | 127.0.0.1:5432 |
 
 Redis 不对外开放端口，仅 Docker 内部网络访问。
+
+以上是本地开发时的地址。线上只对公网开放 80/443（由 Caddy 提供 HTTPS），API、MCP、数据库和 Redis 的端口都不对外暴露，详见"部署"一节。
 
 ## 检索与评估（RAG）
 
