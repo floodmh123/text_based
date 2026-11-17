@@ -40,7 +40,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_KEY }}
           script_stop: true
-          script: 
+          script: |
             cd ~/text_based
             git pull
             docker compose up -d --build
