@@ -1,0 +1,39 @@
+[project]
+name = "text-based"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "it-coop-2026", email = "it_coop@soccerworldcentral.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "celery>=5.7.0",
+    "fastapi>=0.162.0",
+    "httpx>=0.28.1",
+    "mcp[cli]>=2.3.0",
+    "openai>=3.45.0",
+    "packaging>=26.3",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.8",
+    "pydantic-settings>=2.16.2",
+    "python-dotenv>=1.2.4",
+    "redis>=8.1.0",
+    "sqlalchemy>=2.1.8",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]

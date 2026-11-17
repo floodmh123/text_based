@@ -1,0 +1,78 @@
+services:
+  db:
+    # TODO: 镜像 postgres:16
+    image: pgvector/pgvector:pg16 
+    # TODO: environment 里放 POSTGRES_PASSWORD 和 POSTGRES_DB（值你之前 docker run 时用过）
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: textgame
+    # TODO: volumes：把一个叫 pgdata 的卷挂到 /var/lib/postgresql/data
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d textgame"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    # TODO: 镜像 redis:7
+    image: redis:7
+
+  migrate:
+    build: .
+    # TODO: command —— 跑 alembic upgrade head
+    command: alembic upgrade head
+    # TODO: env_file 和两个 environment 变量（它要连数据库，需要什么变量？）
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/textgame
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/textgame
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  worker:
+    build: .
+    command: celery -A text_based.tasks worker --loglevel=info
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/textgame
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+  
+  mcp:
+    build: .
+    command: python -m text_based.mcp_server
+    environment:
+      API_BASE_URL: http://api:8000
+      MCP_TRANSPORT: streamable-http
+      API_KEY: ${API_KEY}
+    ports: 
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  pgdata:

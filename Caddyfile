@@ -1,0 +1,5 @@
+18-227-148-250.sslip.io {
+    reverse_proxy api:8000
+    encode gzip
+    log
+}
