@@ -1,18 +1,17 @@
 import { useState } from "react";
-import { api, explain } from "./api.js";
-
-const EXAMPLE = `## 地点：月影镇
-月影镇的镇长是一只会说话的乌鸦，名叫墨羽。他从不离开镇中心的钟楼。
-
-## 规则：月光税
-月影镇的居民每个满月夜要向钟楼交一枚银币，称为月光税。`;
+import { api } from "./api.js";
+import { useI18n } from "./i18n.jsx";
 
 const LIMIT = 10000;
 
 export default function LorePanel({ gameId }) {
+  const { t, explain } = useI18n();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null); // { ok, message }
+  const [result, setResult] = useState(null); // { ok: true, chunks } 或 { ok: false, err }
+
+  const example = t("lore.example");
+  const [ruleA, ruleB] = t("lore.rule1").split("{code}");
 
   async function upload(e) {
     e.preventDefault();
@@ -21,12 +20,9 @@ export default function LorePanel({ gameId }) {
     setResult(null);
     try {
       const r = await api.uploadLore(gameId, text);
-      setResult({
-        ok: true,
-        message: `已上传 ${r.chunks} 块设定。之后的回合只会参考你的设定。`,
-      });
+      setResult({ ok: true, chunks: r.chunks });
     } catch (err) {
-      setResult({ ok: false, message: explain(err) });
+      setResult({ ok: false, err });
     } finally {
       setBusy(false);
     }
@@ -34,17 +30,15 @@ export default function LorePanel({ gameId }) {
 
   return (
     <form className="lore" onSubmit={upload}>
-      <p className="muted">
-        默认使用维斯塔大陆的设定。上传你自己的设定后，这一局只会参考你的设定；再次上传会替换上一份。
-      </p>
+      <p className="muted">{t("lore.intro")}</p>
 
-      <label htmlFor="lore-text">设定文本</label>
+      <label htmlFor="lore-text">{t("lore.label")}</label>
       <textarea
         id="lore-text"
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={9}
-        placeholder={EXAMPLE}
+        placeholder={example}
         spellCheck={false}
       />
       <div className="field-foot">
@@ -54,25 +48,29 @@ export default function LorePanel({ gameId }) {
       </div>
 
       <details className="format">
-        <summary>格式要求</summary>
+        <summary>{t("lore.format")}</summary>
         <ul>
-          <li>每个条目以 <code>## 标题</code> 开头，<code>##</code> 后面有一个空格。</li>
-          <li>一个条目只写一件事：一个地点、一个人物、一个势力或一条规则。</li>
-          <li>每个条目建议不超过 300 字，分块后最多 40 块。</li>
-          <li>写事实，不要写给叙述者的命令。</li>
+          <li>
+            {ruleA}
+            <code>{t("lore.codeSample")}</code>
+            {ruleB}
+          </li>
+          <li>{t("lore.rule2")}</li>
+          <li>{t("lore.rule3")}</li>
+          <li>{t("lore.rule4")}</li>
         </ul>
-        <button type="button" className="quiet" onClick={() => setText(EXAMPLE)}>
-          填入示例
+        <button type="button" className="quiet" onClick={() => setText(example)}>
+          {t("lore.fill")}
         </button>
       </details>
 
       <button className="primary" type="submit" disabled={busy || !text.trim() || text.length > LIMIT}>
-        {busy ? "正在处理…" : "上传设定"}
+        {busy ? t("lore.busy") : t("lore.upload")}
       </button>
 
       {result && (
         <p className={result.ok ? "ok" : "error"} role={result.ok ? "status" : "alert"}>
-          {result.message}
+          {result.ok ? t("lore.done", { n: result.chunks }) : explain(result.err, "lore")}
         </p>
       )}
     </form>

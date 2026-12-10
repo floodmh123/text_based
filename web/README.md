@@ -44,3 +44,9 @@ npm run dev
 2. `docker-compose.prod.yml` 里 `caddy` 服务：去掉 `image: caddy:2`，换成 `build: ./web`，并加上 `environment: { API_KEY: ${API_KEY} }`。
 3. 项目根目录的 `.dockerignore` 加一行 `web`，免得后端镜像把前端的东西也打进去。
 4. 推送后 CI/CD 会自动重建（`docker compose up -d --build` 会先用 Node 打包网页）。
+
+## 界面语言 / Language
+
+界面默认英文，右上角的按钮可以切换中文，选择记在浏览器里（`localStorage` 的 `tb_lang`）。所有界面文字都在 `src/i18n.jsx` 的 `dict` 里，新增文字时两种语言各加一条。
+
+只有界面文字会切换。叙述者写出来的故事用什么语言，由后端的提示词和设定文本决定。后端返回的错误 `detail` 是中文，英文界面下会自动换成英文提示（见 `i18n.jsx` 的 `explain`）。

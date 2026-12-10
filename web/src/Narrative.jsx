@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "./i18n.jsx";
 
 // 叙述文字。新写出来的那一回合会像落笔一样逐字出现；历史回合直接显示。
 // 点击文字可以跳过动画；系统设置了"减少动态效果"时不播放。
 export default function Narrative({ text, animate }) {
+  const { t } = useI18n();
   const reduce = useMemo(
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
     [],
@@ -35,7 +37,7 @@ export default function Narrative({ text, animate }) {
     <div
       className="narrative"
       onClick={() => writing && setN(text.length)}
-      title={writing ? "点击显示全文" : undefined}
+      title={writing ? t("game.showAll") : undefined}
     >
       {shown.split("\n").map((p, i, arr) =>
         p.trim() === "" ? null : (
