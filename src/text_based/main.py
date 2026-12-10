@@ -49,7 +49,7 @@ def create_game_route(body: GameCreate):
 
 @app.post("/games/{game_id}/turns", status_code=202, response_model=TurnOut)
 def submit_turn_route(game_id: int, body: TurnCreate):
-    return service.submit_turn(game_id, body.action)
+    return service.submit_turn(game_id, body.action, language=body.language)
 
 
 @app.get("/games/{game_id}", response_model=GameOut)

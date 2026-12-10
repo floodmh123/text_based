@@ -126,7 +126,7 @@ const dict = {
     "lore.codeSample": "## Title",
     "lore.rule1": "Start each entry with {code}, with a space after ##.",
     "lore.rule2": "One entry, one subject: a place, a character, a faction, or a rule.",
-    "lore.rule3": "Keep each entry under about 300 characters; the text is split into at most 40 chunks.",
+    "lore.rule3": "Keep each entry under about 900 characters; the text is split into at most 40 chunks.",
     "lore.rule4": "Write facts, not instructions to the narrator.",
     "lore.fill": "Insert example",
     "lore.busy": "Processing…",

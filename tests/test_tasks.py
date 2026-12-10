@@ -13,7 +13,7 @@ def test_process_turn_success(fresh_db, monkeypatch):
     record_history = []
     g_id: int
 
-    def fake_play_turn(setting, history, action, lore):
+    def fake_play_turn(setting, history, action, lore, language="zh"):
         record_history.append(history)
         return "fake_play_turn"
 
@@ -64,7 +64,7 @@ def test_process_turn_success(fresh_db, monkeypatch):
 
 def test_process_turn_failure(fresh_db, monkeypatch):
     # TODO 1: 写一个会 raise RuntimeError("boom") 的假 play_turn，换进 "tasks.play_turn"
-    def runtime_error_playturn(setting, history, action, lore):
+    def runtime_error_playturn(setting, history, action, lore, language="zh"):
         raise RuntimeError("boom")
 
     monkeypatch.setattr("text_based.tasks.play_turn", runtime_error_playturn)
@@ -108,7 +108,7 @@ def test_process_turn_passes_lore_to_play_turn(fresh_db, monkeypatch):
     #   def fake_search(query, k=3): return [("设定甲", 0.5), ("设定乙", 0.6)]
     #   返回结构要和真的 search_lore 一致
     #   monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)
-    def fake_search(query, k=3, game_id=None):
+    def fake_search(query, k=3, game_id=None, language="zh"):
         return [("设定甲", 0.5), ("设定乙", 0.6)]
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)
@@ -118,7 +118,7 @@ def test_process_turn_passes_lore_to_play_turn(fresh_db, monkeypatch):
     #   monkeypatch.setattr("text_based.tasks.play_turn", fake_play)
     fake_play_lore = []
 
-    def fake_play(setting, history, action, lore):
+    def fake_play(setting, history, action, lore, language="zh"):
         nonlocal fake_play_lore
         fake_play_lore = lore
         return "fake nar"
@@ -141,7 +141,7 @@ def test_process_turn_passes_lore_to_play_turn(fresh_db, monkeypatch):
 
 def test_process_turn_fails_when_search_lore_raises(fresh_db, monkeypatch):
     # TODO 3f: 假的 search_lore 直接 raise 一个异常
-    def raise_search(query, k=3, game_id=None):
+    def raise_search(query, k=3, game_id=None, language="zh"):
         raise RuntimeError("boom")
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", raise_search)
@@ -170,11 +170,11 @@ def test_process_turn_fails_when_search_lore_raises(fresh_db, monkeypatch):
 def test_process_turn_passes_game_id_to_search(fresh_db, monkeypatch):
     seen = {}
 
-    def fake_search(query, k=3, *, game_id=None):
+    def fake_search(query, k=3, *, game_id=None, language="zh"):
         seen["game_id"] = game_id
         return [("设定甲", 0.5)]
 
-    def fake_play(setting, history, action, lore):
+    def fake_play(setting, history, action, lore, language="zh"):
         return "fake narrative"
 
     monkeypatch.setattr("text_based.tasks.search_lore_hybrid", fake_search)

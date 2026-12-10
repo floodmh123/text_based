@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -8,6 +10,7 @@ class GameCreate(BaseModel):  # 创建游戏时，客户端要交什么
 
 class TurnCreate(BaseModel):  # 提交行动时，客户端要交什么
     action: str = Field(min_length=1, max_length=500)
+    language: Literal["zh", "en"] = "zh"  # 叙述和内置设定用哪种语言
 
 
 class TurnOut(BaseModel):  # 一个回合，服务器返回什么

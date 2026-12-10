@@ -1,4 +1,4 @@
-from text_based.rag.ingest import LORE_PATH
+from text_based.rag.ingest import LORE_PATH, LORE_PATH_EN
 from text_based.rag.retrieval import search_lore
 import sys
 from text_based.rag.retrieval import search_lore, search_lore_hybrid
@@ -54,6 +54,21 @@ HELDOUT_SET = [
 ]
 
 
+# 英文题：对应 world.en.md。写题时看过文档，所以不能当作严格的留出集
+EVAL_SET_EN = [
+    ("I want to find a ship at the harbor", "Whiteraven Harbor"),
+    ("who keeps the proof of inheritance rights", "inheritance"),
+    ("what do I do if my army runs out of food", "Mercenaries"),
+    ("how can the merchants influence a war", "military supplies"),
+    ("why did the empire break apart", "Kingless Winter"),
+    ("who is allowed to tax the caravans", "caravan tax"),
+    ("is there anything valuable in the north", "iron mountains"),
+    ("who controls that bridge", "bridge"),
+    ("where can I buy a good horse", "eastern horses"),
+    ("can a count hand some of his power to others", "knights"),
+]
+
+
 def first_hit_rank(hits, keyword):
     """返回第一个含关键词的块的名次（从 1 开始），没有就返回 None。"""
     keywords = (keyword,) if isinstance(keyword, str) else keyword
@@ -69,9 +84,12 @@ def main():
     search = search_lore_hybrid if "--hybrid" in sys.argv else search_lore
     print("模式:", "hybrid" if "--hybrid" in sys.argv else "vector")
     eval_set = HELDOUT_SET if "--heldout" in sys.argv else EVAL_SET
+    language, lore_path = "zh", LORE_PATH
+    if "--en" in sys.argv:
+        language, lore_path, eval_set = "en", LORE_PATH_EN, EVAL_SET_EN
     print("数据集:", "heldout" if "--heldout" in sys.argv else "eval")
     # 先自检：关键词必须真的在文档里，否则是评估集写错了，不是检索错了
-    text = LORE_PATH.read_text(encoding="utf-8")
+    text = lore_path.read_text(encoding="utf-8")
     for question, keyword in eval_set:
         keywords = (keyword,) if isinstance(keyword, str) else keyword
         for k in keywords:
@@ -80,7 +98,7 @@ def main():
     hit1 = 0
     hit3 = 0
     for question, keyword in eval_set:
-        hits = search(question, k=K)
+        hits = search(question, k=K, language=language)
         rank = first_hit_rank(hits, keyword)
 
         top_content, top_dist = hits[0]

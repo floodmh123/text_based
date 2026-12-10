@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 @app.task
-def process_turn(game_id, turn_number):
+def process_turn(game_id, turn_number, language="zh"):
     with Session(engine) as session:
         _game = session.get(Game, game_id)
         if _game is None:
@@ -45,7 +45,9 @@ def process_turn(game_id, turn_number):
             )
         lore = []
         try:
-            hits = search_lore_hybrid(_turn.action, game_id=_game.id)
+            hits = search_lore_hybrid(
+                _turn.action, game_id=_game.id, language=language
+            )
             for hit in hits:
                 logger.info(
                     "lore game=%s turn=%s score=%.3f %s",
@@ -55,7 +57,9 @@ def process_turn(game_id, turn_number):
                     hit[0][:30],
                 )
                 lore.append(hit[0])
-            nar = play_turn(_game.setting, list_of_turn_out, _turn.action, lore)
+            nar = play_turn(
+                _game.setting, list_of_turn_out, _turn.action, lore, language=language
+            )
         except Exception:
             _turn.status = "failed"
             session.commit()

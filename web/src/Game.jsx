@@ -10,7 +10,7 @@ const POLL_MS = 1500;
 const STALL_MS = 120000; // 超过两分钟还没写完，不再轮询
 
 export default function Game({ id, onBack }) {
-  const { t, explain } = useI18n();
+  const { lang, t, explain } = useI18n();
   const [game, setGame] = useState(null);
   const [loadError, setLoadError] = useState(null); // 存错误本身，切换语言时文字跟着变
   const [action, setAction] = useState("");
@@ -70,7 +70,7 @@ export default function Game({ id, onBack }) {
     setBusy(true);
     setError(null);
     try {
-      await api.submitTurn(id, a);
+      await api.submitTurn(id, a, lang);
       setAction("");
       await load();
     } catch (err) {

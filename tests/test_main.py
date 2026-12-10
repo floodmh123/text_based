@@ -41,7 +41,7 @@ def test_submit_turn_returns_pending(fake_queue):
     assert b.json()["narrative"] is None
     # TODO 4: 断言：fake_queue.calls 只有一条，参数是 (game_id, 1)
     assert len(fake_queue.calls) == 1
-    assert fake_queue.calls[0] == (game_id, 1)
+    assert fake_queue.calls[0] == (game_id, 1, "zh")
 
 
 def test_submit_turn_conflict_when_previous_pending(fake_queue):

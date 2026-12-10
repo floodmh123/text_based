@@ -66,6 +66,7 @@ export const api = {
   createGame: (player_name, setting) =>
     request("POST", "/games", { player_name, setting }),
   getGame: (id) => request("GET", `/games/${id}`),
-  submitTurn: (id, action) => request("POST", `/games/${id}/turns`, { action }),
+  submitTurn: (id, action, language) =>
+    request("POST", `/games/${id}/turns`, { action, language }),
   uploadLore: (id, text) => request("PUT", `/games/${id}/lore`, { text }),
 };

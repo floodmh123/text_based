@@ -52,7 +52,9 @@ def get_game_view(game_id: int, owner_id: str | None = None) -> GameOut:
         )
 
 
-def submit_turn(game_id: int, action: str, owner_id: str | None = None) -> TurnOut:
+def submit_turn(
+    game_id: int, action: str, owner_id: str | None = None, language: str = "zh"
+) -> TurnOut:
     # TODO 4: 搬 main.py 的 submit_turn（body.action 改成 action），
     #         开头的 session.get + 404 换成 _get_game
     with Session(engine) as session:
@@ -79,7 +81,7 @@ def submit_turn(game_id: int, action: str, owner_id: str | None = None) -> TurnO
         session.add(_turn)
         session.commit()
         try:
-            process_turn.delay(game_id, new_turn_num)
+            process_turn.delay(game_id, new_turn_num, language)
         except QueueUnavailableError:
             _turn.status = "failed"
             session.commit()

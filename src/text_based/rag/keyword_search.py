@@ -1,19 +1,20 @@
+import re
+
+# 英文里几乎每段都有的词，对区分内容没有帮助
+STOPWORDS = frozenset(
+    "a an and are as at be but by can do does for from has have how i if in into is it its "
+    "me my of on or so that the their them there they this to was we what when where which "
+    "who whom why will with would you your".split()
+)
+
+
 def tokenize(text: str) -> set[str]:
-    """把文字切成相邻两个字符的片段集合（字符二元组）。
-    "继承权的证明" → {"继承", "承权", "权的", "的证", "证明"}
+    """英文按单词切（去掉常见词），中文切成相邻两个字的片段，两种可以混在一起。
+    "The iron mines 在北方" → {"iron", "mines", "在北", "北方"}
     """
-    # TODO 1: 去掉所有不是字母/数字/汉字的字符（空白、标点）
-    #   提示：用 isalnum() 过滤，再拼回字符串
-    # TODO 2: 返回集合：每个位置 i 取 text[i:i+2]
-    #   注意：长度不足 2 时 range 为空，返回空集合，没问题
-    pure_words = ""
-    for char in text:
-        if char.isalnum():
-            pure_words += char
-    tokens = set()
-    for i in range(0, len(pure_words) - 1):
-        tokens.add(pure_words[i : i + 2])
-    return tokens
+    words = set(re.findall(r"[a-z0-9]+", text.lower())) - STOPWORDS
+    cjk = "".join(c for c in text if c.isalnum() and not c.isascii())
+    return words | {cjk[i : i + 2] for i in range(len(cjk) - 1)}
 
 
 def keyword_rank(query: str, chunks: list[str]) -> list[int]:

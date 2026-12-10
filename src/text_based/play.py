@@ -72,7 +72,9 @@ def get_my_game(game_id: int, player: str = Depends(require_player)):
 def submit_my_turn(
     game_id: int, body: TurnCreate, player: str = Depends(require_player)
 ):
-    return service.submit_turn(game_id, body.action, owner_id=player)
+    return service.submit_turn(
+        game_id, body.action, owner_id=player, language=body.language
+    )
 
 
 @router.put("/games/{game_id}/lore")
