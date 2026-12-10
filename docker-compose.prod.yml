@@ -1,6 +1,8 @@
 services:
   caddy:
-    image: caddy:2
+    build: ./web
+    environment:
+      API_KEY: ${API_KEY}
     ports:
       - "80:80"
       - "443:443"

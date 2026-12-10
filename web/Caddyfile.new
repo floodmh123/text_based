@@ -1,0 +1,27 @@
+18-227-148-250.sslip.io {
+    encode gzip
+
+    # 玩家网页的请求：/api/xxx 改写成后端的 /play/xxx，由 Caddy 代为附带 API 密钥。
+    # 密钥只存在服务器上，浏览器里看不到。
+    handle_path /api/* {
+        rewrite * /play{path}
+        reverse_proxy api:8000 {
+            header_up X-API-Key {$API_KEY}
+        }
+    }
+
+    # 管理接口（MCP、curl）：只有自己带了 X-API-Key 才放行，由后端校验是否正确。
+    # 公网上的网页不会带这个头，所以碰不到 /games 这些管理接口。
+    @admin header X-API-Key *
+    handle @admin {
+        reverse_proxy api:8000
+    }
+
+    # 其余请求都是网页文件
+    handle {
+        root * /srv
+        file_server
+    }
+
+    log
+}

@@ -9,11 +9,11 @@ class Base(DeclarativeBase):
 
 class Game(Base):
     __tablename__ = "games"
-    # TODO 1: id（主键）、player_name、setting 三列
     id: Mapped[int] = mapped_column(primary_key=True)
     player_name: Mapped[str]
     setting: Mapped[str]
     note: Mapped[str | None]
+    owner_id: Mapped[str | None] = mapped_column(index=True)
 
 
 class Turn(Base):

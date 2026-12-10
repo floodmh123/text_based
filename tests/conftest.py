@@ -14,6 +14,8 @@ def fresh_db(tmp_path, monkeypatch):
     # TODO 3: 用 monkeypatch 把 main.engine 换成它
     monkeypatch.setattr("text_based.main.engine", engine)
     monkeypatch.setattr("text_based.tasks.engine", engine)
+    monkeypatch.setattr("text_based.play.engine", engine)
+    monkeypatch.setattr("text_based.service.engine", engine)
     return engine
 
 
@@ -30,7 +32,7 @@ class FakeTask:
 def fake_queue(monkeypatch):
     fake = FakeTask()
     # TODO: 把 "main.process_turn" 换成 fake
-    monkeypatch.setattr("text_based.main.process_turn", fake)
+    monkeypatch.setattr("text_based.service.process_turn", fake)
     return fake  # 测试里写 fake_queue 参数就能拿到它
 
 
