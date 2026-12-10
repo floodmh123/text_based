@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text-Adventure Backend with Hybrid RAG | Zijin Chen</title>
+<meta name="description" content="An asynchronous LLM text-adventure game with hybrid retrieval over world lore. Live demo, architecture and evaluation results.">
+<style>
+:root{--bg:#e8ece7;--card:#f2f4ef;--ink:#1d2a2c;--muted:#56666a;--line:#c5cec7;--link:#245a70;--gold:#a5822c;--btn-ink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#141b1d;--card:#1c2527;--ink:#e3e9e4;--muted:#9aabae;--line:#324043;--link:#8cc3da;--gold:#d4ad4e;--btn-ink:#0f1719}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:820px;margin:0 auto;padding:56px 20px 72px}
+h1{font:600 clamp(1.8rem,5vw,2.6rem)/1.2 Georgia,"Times New Roman",serif;margin:0 0 12px}
+h2{font:600 1.35rem Georgia,"Times New Roman",serif;margin:48px 0 14px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.lead{font-size:1.1rem;color:var(--muted);margin:0 0 24px}
+a{color:var(--link)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.btn{display:inline-block;padding:11px 22px;border-radius:6px;border:1px solid var(--link);text-decoration:none;font-weight:600}
+.btn.primary{background:var(--link);color:var(--btn-ink)}
+.note{font-size:.88rem;color:var(--muted);margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
+.tags li{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:3px 13px;font-size:.9rem}
+.flow{list-style:none;padding:0;margin:0}
+.flow li{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;padding:10px 16px}
+.flow li+li{margin-top:22px;position:relative}
+.flow li+li::before{content:"↓";position:absolute;top:-23px;left:20px;color:var(--muted)}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-size:.85rem;color:var(--muted)}
+tr.best td{font-weight:600}
+li{margin-bottom:6px}
+footer{margin-top:56px;font-size:.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Text-Adventure Backend with Hybrid RAG</h1>
+    <p class="lead">A web game where an LLM narrates each turn, grounded in world lore retrieved for the player's action.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://18-227-148-250.sslip.io/">Play the live demo</a>
+      <a class="btn" href="https://github.com/floodmh123/text_based">View source on GitHub</a>
+    </div>
+    <p class="note">The game interface and narration are in Chinese.</p>
+  </header>
+
+  <h2>Tech stack</h2>
+  <ul class="tags">
+    <li>Python</li><li>FastAPI</li><li>Celery</li><li>Redis</li><li>PostgreSQL + pgvector</li><li>OpenAI API</li><li>MCP</li><li>React + Vite</li><li>Docker Compose</li><li>Caddy</li><li>AWS Lightsail</li><li>GitHub Actions</li>
+  </ul>
+
+  <h2>How a turn works</h2>
+  <ol class="flow">
+    <li><strong>Browser</strong> sends the player's action over HTTPS to Caddy.</li>
+    <li><strong>FastAPI</strong> validates it, saves a pending turn and queues a job in Redis.</li>
+    <li><strong>Celery worker</strong> retrieves the three most relevant lore sections from pgvector.</li>
+    <li><strong>OpenAI API</strong> writes the narration using that lore.</li>
+    <li><strong>PostgreSQL</strong> stores the result, and the page picks it up.</li>
+  </ol>
+
+  <h2>Features</h2>
+  <ul>
+    <li><strong>Hybrid retrieval:</strong> vector cosine search and character-bigram keyword search, merged with Reciprocal Rank Fusion.</li>
+    <li><strong>Custom worlds:</strong> players can upload their own lore for a game, with size limits and prompt-injection hardening.</li>
+    <li><strong>Player isolation:</strong> each game belongs to one browser-generated player ID; other players' games return 404.</li>
+    <li><strong>MCP server:</strong> AI clients can use the game as a set of tools.</li>
+    <li><strong>CI/CD:</strong> every push to <code>main</code> runs 36 pytest tests, then deploys if they pass.</li>
+  </ul>
+
+  <h2>Retrieval evaluation</h2>
+  <div class="table">
+    <table>
+      <thead><tr><th>Question set</th><th>Method</th><th>hit@1</th><th>hit@3</th></tr></thead>
+      <tbody>
+        <tr><td>Development (21)</td><td>Vector only</td><td>17/21</td><td>20/21</td></tr>
+        <tr class="best"><td>Development (21)</td><td>Hybrid</td><td>19/21</td><td>21/21</td></tr>
+        <tr><td>Held-out (10)</td><td>Vector only</td><td>7/10</td><td>8/10</td></tr>
+        <tr class="best"><td>Held-out (10)</td><td>Hybrid</td><td>8/10</td><td>10/10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">The held-out questions were written after hybrid search was built. The sample is small, and these numbers measure retrieval only, not narration quality.</p>
+
+  <footer>Zijin Chen · <a href="https://github.com/floodmh123">GitHub</a> · <a href="https://www.linkedin.com/in/zijin-chen-186a43384/">LinkedIn</a></footer>
+</main>
+</body>
+</html>
